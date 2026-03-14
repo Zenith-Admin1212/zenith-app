@@ -9,6 +9,7 @@ import { useUIStore }    from '@/stores/uiStore'
 import { addXP, deductXP, checkLevelUp, calculateLevel } from '../services/xpEngine'
 import { incrementStreakForToday, getStreakWarning } from '../services/streakEngine'
 import type { XPTransactionType, XPResult } from '../services/xpEngine'
+type LevelName = string
 
 // ═══════════════════════════════════════════════════════════════
 //  useXPEngine — React hook that wraps the XP + streak services
