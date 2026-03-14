@@ -45,7 +45,7 @@ export function useXPEngine() {
       // 3. Level-up modal
       if (result.leveledUp && result.newLevel) {
         const levelData = calculateLevel(result.newXP)
-        setLevelName(result.newLevel as LevelName)
+        setLevelName(result.newLevel)
         setTimeout(() => {
           openModal('level-up', { level: result.newLevel, badge: levelData.badge })
         }, 800)
