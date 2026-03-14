@@ -34,6 +34,7 @@ function CyberGridCanvas() {
     let paused = false
 
     function resize() {
+  if (!canvas) return
       canvas.width  = window.innerWidth  * dpr
       canvas.height = window.innerHeight * dpr
       canvas.style.width  = window.innerWidth  + 'px'
@@ -106,13 +107,14 @@ function CosmicStarsCanvas() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
 
   useEffect(() => {
-    const canvas = canvasRef.current
+    const canvas = canvasRef.current!
     if (!canvas) return
     const ctx = canvas.getContext('2d')!
     let raf: number
     let paused = false
 
     function resize() {
+       if (!canvas) return
       const dpr = Math.min(window.devicePixelRatio || 1, 2)
       canvas.width  = window.innerWidth  * dpr
       canvas.height = window.innerHeight * dpr
@@ -170,7 +172,7 @@ function InfernoCanvas() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
 
   useEffect(() => {
-    const canvas = canvasRef.current
+    const canvas = canvasRef.current!
     if (!canvas) return
     const ctx = canvas.getContext('2d')!
     let raf: number
@@ -178,6 +180,7 @@ function InfernoCanvas() {
     let w = window.innerWidth, h = window.innerHeight
 
     function resize() {
+       if (!canvas) return
       const dpr = Math.min(window.devicePixelRatio || 1, 2)
       w = window.innerWidth; h = window.innerHeight
       canvas.width  = w * dpr
@@ -248,13 +251,14 @@ function TacticianCanvas() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
 
   useEffect(() => {
-    const canvas = canvasRef.current
+    const canvas = canvasRef.current!
     if (!canvas) return
     const ctx = canvas.getContext('2d')!
     let raf: number
     let paused = false
 
     function resize() {
+       if (!canvas) return
       const dpr = Math.min(window.devicePixelRatio || 1, 2)
       canvas.width  = window.innerWidth  * dpr
       canvas.height = window.innerHeight * dpr
@@ -316,7 +320,7 @@ function GoldDustCanvas() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
 
   useEffect(() => {
-    const canvas = canvasRef.current
+    const canvas = canvasRef.current!
     if (!canvas) return
     const ctx = canvas.getContext('2d')!
     let raf: number
@@ -324,6 +328,7 @@ function GoldDustCanvas() {
     let w = window.innerWidth, h = window.innerHeight
 
     function resize() {
+       if (!canvas) return
       const dpr = Math.min(window.devicePixelRatio || 1, 2)
       w = window.innerWidth; h = window.innerHeight
       canvas.width  = w * dpr
