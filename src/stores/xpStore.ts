@@ -43,13 +43,13 @@ interface XPState {
   xp: number
   weeklyXP: number
   monthlyXP: number
-  levelName: LevelName
+  levelName: string
   recentGain: number | null
 
   setXP: (xp: number) => void
   setWeeklyXP: (xp: number) => void
   setMonthlyXP: (xp: number) => void
-  setLevelName: (name: LevelName) => void
+  setLevelName: (name: string) => void
   addXP: (amount: number) => void
   setRecentGain: (amount: number | null) => void
   
