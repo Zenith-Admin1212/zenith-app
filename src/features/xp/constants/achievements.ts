@@ -358,6 +358,7 @@ export const ACHIEVEMENTS: Achievement[] = [
 export const ACHIEVEMENT_MAP = new Map(ACHIEVEMENTS.map(a => [a.id, a]))
 
 // Rarity display config
+type AchievementRarity = 'common' | 'rare' | 'epic' | 'legendary' 
 export const RARITY_CONFIG: Record<AchievementRarity, { label: string; color: string; glow: string }> = {
   common:    { label: 'Common',    color: '#94a3b8', glow: 'rgba(148,163,184,0.3)' },
   rare:      { label: 'Rare',      color: '#60a5fa', glow: 'rgba(96,165,250,0.35)' },
