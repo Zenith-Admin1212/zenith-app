@@ -60,7 +60,7 @@ export async function middleware(request: NextRequest) {
     const { data: userData } = await supabase
       .from('users')
       .select('role, blocked')
-      .eq('id', user.id)
+      .eq('email', user.email)
       .single()
 
     if (!userData || userData.role !== 'admin' || userData.blocked) {
