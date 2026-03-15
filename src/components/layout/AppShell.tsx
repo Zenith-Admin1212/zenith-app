@@ -1,4 +1,4 @@
-'use client'
+ 'use client'
 
 import { useAuth } from '@/hooks/useAuth'
 import { useUserStore } from '@/stores/userStore'
@@ -14,15 +14,6 @@ import { GlobalModalLayer }    from '@/components/animations/GlobalModalLayer'
 import { XPFloatOverlay }      from '@/components/animations/XPFloatOverlay'
 import { PWAInstallPrompt }    from '@/components/pwa/PWAInstallPrompt'
 import { SplashScreen }        from '@/features/splash/components/SplashScreen'
-
-// ═══════════════════════════════════════════════════════════════
-//  AppShell
-//  The client wrapper that:
-//  1. Initialises the auth session (useAuth)
-//  2. Syncs DB user data into Zustand stores
-//  3. Renders: particles → content → top bar → bottom nav
-//             side menu → notifications → modals → XP floats
-// ═══════════════════════════════════════════════════════════════
 
 interface AppShellProps {
   children: React.ReactNode
@@ -48,28 +39,44 @@ function useStoreSync() {
 }
 
 export function AppShell({ children, showTopBar = true, topBarTitle }: AppShellProps) {
-  const { isLoading } = useAuth()
+  useAuth()  // initialises session — results read from store below
   const { user, isInitialized } = useUserStore()
   const [splashDone, setSplashDone] = useState(false)
 
-  // Sync user data from DB into individual stores
   useStoreSync()
 
-  // ── Splash screen ─────────────────────────────────────────────
-  // Shows on first visit this session. Renders regardless of auth
-  // state — it runs while auth is initialising, not after.
+  // ── Splash screen ──────────────────────────────────────────────
+  // Runs while auth initialises in the background.
+  // onDone polls until isInitialized is true before dismissing —
+  // this prevents splash → dot loader → app (the old 3-step flash).
   if (!splashDone) {
     return (
       <div style={{ background: 'var(--color-bg)', minHeight: '100vh' }}>
-        <SplashScreen onDone={() => setSplashDone(true)} />
+        <SplashScreen
+          onDone={() => {
+            // If auth already resolved, dismiss immediately.
+            // Otherwise poll every 50ms until isInitialized is true.
+            if (useUserStore.getState().isInitialized) {
+              setSplashDone(true)
+            } else {
+              const id = setInterval(() => {
+                if (useUserStore.getState().isInitialized) {
+                  clearInterval(id)
+                  setSplashDone(true)
+                }
+              }, 50)
+            }
+          }}
+        />
       </div>
     )
   }
 
-  // ── Auth still loading (after splash) ────────────────────────
-  // Splash already played; show minimal indicator if auth still
-  // hasn't resolved. In practice this is <100ms after splash.
-  if (!isInitialized || isLoading) {
+  // ── Gate on isInitialized ONLY — never on isLoading ───────────
+  // isLoading can flip back to true at any time (token refresh,
+  // re-fetch) and must never block the main render after the first
+  // auth check has completed.
+  if (!isInitialized) {
     return (
       <div
         className="fixed inset-0 flex items-center justify-center"
@@ -83,7 +90,7 @@ export function AppShell({ children, showTopBar = true, topBarTitle }: AppShellP
     )
   }
 
-  // ── Not authenticated — middleware handles redirect ─────────────
+  // ── Not authenticated — middleware handles redirect ────────────
   if (!user) return null
 
   return (
@@ -91,10 +98,7 @@ export function AppShell({ children, showTopBar = true, topBarTitle }: AppShellP
       className="relative min-h-screen"
       style={{ background: 'var(--color-bg)' }}
     >
-      {/* Layer 0: Theme background particles */}
       <ThemeParticles />
-
-      {/* Layer 1: Main content */}
       <div
         className="relative z-10 flex flex-col"
         style={{
@@ -107,18 +111,12 @@ export function AppShell({ children, showTopBar = true, topBarTitle }: AppShellP
           {children}
         </main>
       </div>
-
-      {/* Layer 2: Fixed navigation */}
       <BottomNav />
-
-      {/* Layer 3: Drawers (above nav) */}
       <SideMenu />
       <NotificationPanel />
-
-      {/* Layer 4: Modals + overlays (topmost) */}
       <GlobalModalLayer />
       <XPFloatOverlay />
       <PWAInstallPrompt />
     </div>
   )
-}
+}       
