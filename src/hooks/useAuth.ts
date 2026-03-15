@@ -62,7 +62,7 @@ export function useAuth() {
         if (!mounted) return
 
         if ((event === 'SIGNED_IN' || event ===
-            'INTITIAL_SESSION') && session?.user) {
+            'INITIAL_SESSION') && session?.user) {
           setLoading(true)
           await loadUser(session.user.id)
           setLoading(false)
