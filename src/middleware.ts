@@ -15,7 +15,7 @@ export async function middleware(request: NextRequest) {
         getAll() {
           return request.cookies.getAll()
         },
-        setAll(cookiesToSet: any[]) {
+        setAll(cookiesToSet: { name: string; value: string; options?: object }[]) {
           cookiesToSet.forEach(({ name, value }) =>
             request.cookies.set(name, value)
           )
@@ -28,51 +28,50 @@ export async function middleware(request: NextRequest) {
     }
   )
 
+  // IMPORTANT: do not add any logic between createServerClient
+  // and getUser(). The session refresh must happen first.
   const {
-  data: { user },
-} = await supabase.auth.getUser()
+    data: { user },
+  } = await supabase.auth.getUser()
 
-// If user cannot be detected in middleware, allow the request.
-// The page itself will handle auth.
-if (!user && request.nextUrl.pathname.startsWith('/admin')) {
-  return supabaseResponse
-}
+  // ── pathname must be declared before any route checks ────────
+  const pathname = request.nextUrl.pathname
+
+  // ── Helper: redirect while preserving session cookies ────────
   function redirect(destination: string): NextResponse {
     const url = request.nextUrl.clone()
     url.pathname = destination
     const res = NextResponse.redirect(url)
-    // Copy session cookies onto the redirect so they reach the browser
     supabaseResponse.cookies.getAll().forEach(({ name, value }) => {
       res.cookies.set(name, value)
     })
     return res
   }
 
-  // ── Rule 1: Already logged-in users don't need auth pages ────────
-  if (user && (pathname === '/login' || pathname === '/auth/login' || pathname === '/')) {
+  // ── Rule 1: Redirect logged-in users away from auth pages ────
+  if (
+    user &&
+    (pathname === '/login' ||
+      pathname === '/auth/login' ||
+      pathname === '/')
+  ) {
     return redirect('/app/today')
   }
 
-  // ── Rule 2: App routes require authentication ─────────────────────
-  if (!user && pathname.startsWith('/app')) {
+  // ── Rule 2: Protect /app and /admin from unauthenticated users
+  if (!user && (pathname.startsWith('/app') || pathname.startsWith('/admin'))) {
     return redirect('/login')
   }
 
-  // ── Rule 3: Admin routes ──────────────────────────────────────────
-  if (pathname.startsWith('/admin')) {
-    if (!user) {
-      return redirect('/login')
-    }
-
+  // ── Rule 3: Admin route protection ───────────────────────────
+  if (pathname.startsWith('/admin') && user) {
     const { data: userData, error } = await supabase
       .from('users')
       .select('role, blocked')
-      .eq('id', user.id)           // FIX 1: was .eq('email', user.email)
+      .eq('id', user.id)
       .single()
 
-    // FIX 2: was `return NextResponse.next()` which drops session cookies.
-    // When userData is null we allow through — the page handles the missing
-    // profile. Never assume null means non-admin.
+    // If DB row is missing, allow through — never assume non-admin
     if (error || userData === null) {
       return supabaseResponse
     }
@@ -85,22 +84,15 @@ if (!user && request.nextUrl.pathname.startsWith('/admin')) {
       return redirect('/app/today')
     }
 
-    // Confirmed admin — fall through to return supabaseResponse below
-  }
-  // FIX 3: closing brace for /admin block moved to HERE.
-  // In the original, rules 4 and the final return were accidentally
-  // nested inside the /admin block so they never ran for normal users.
-
-  // ── Rule 4: Onboarding check (per-page logic handles details) ─────
-  if (user && pathname.startsWith('/app') && pathname !== '/app/today') {
-    // Granular onboarding checks are handled inside each page component
+    // Confirmed admin — allow through
+    return supabaseResponse
   }
 
-  return supabaseResponse   // FIX 3 cont: this now correctly runs for ALL routes
+  return supabaseResponse
 }
 
 export const config = {
   matcher: [
     '/((?!_next/static|_next/image|favicon.ico|icons|images|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
   ],
-}
+}    
