@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useCallback } from 'react'
+import { useEffect, useCallback, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase/client'
 import { useUserStore } from '@/stores/userStore'
@@ -8,46 +8,50 @@ import { useThemeStore } from '@/stores/themeStore'
 import { getUserProfile } from '@/services/authService'
 import type { ThemeId } from '@/types'
 
-// ═══════════════════════════════════════════════════════════════
-//  useAuth — Session persistence and user state sync
-//  Initializes user from Supabase session on mount.
-//  Syncs theme from DB profile.
-//  Listens for auth state changes (login, logout, token refresh).
-// ═══════════════════════════════════════════════════════════════
-
 export function useAuth() {
   const router = useRouter()
   const { user, setUser, setLoading, setInitialized, clearUser } = useUserStore()
   const { setTheme } = useThemeStore()
+  const mountedRef = useRef(true)
 
-  const loadUser = useCallback(async (userId: string) => {
+  const loadUser = useCallback(async (userId: string): Promise<boolean> => {
     try {
       const profile = await getUserProfile(userId)
+      if (!mountedRef.current) return false
       if (profile) {
         setUser(profile)
-        // Sync theme from DB
         if (profile.active_theme) {
           setTheme(profile.active_theme as ThemeId)
           document.documentElement.setAttribute('data-theme', profile.active_theme)
         }
+        return true
       }
+      return false
     } catch (err) {
       console.error('[useAuth] Failed to load user profile:', err)
+      return false
     }
   }, [setUser, setTheme])
 
   useEffect(() => {
-    let mounted = true
+    mountedRef.current = true
 
+    // ── Single init path ──────────────────────────────────────────
+    // ONLY init() handles the initial session on mount.
+    // onAuthStateChange does NOT handle INITIAL_SESSION.
+    // Both running simultaneously caused setLoading(true) to fire
+    // from the event handler AFTER init() had already set it false,
+    // leaving the dot loader permanently stuck.
     async function init() {
       setLoading(true)
       try {
         const { data: { session } } = await supabase.auth.getSession()
-        if (session?.user && mounted) {
+        if (session?.user && mountedRef.current) {
           await loadUser(session.user.id)
         }
       } finally {
-        if (mounted) {
+        // always runs — even if loadUser throws
+        if (mountedRef.current) {
           setLoading(false)
           setInitialized(true)
         }
@@ -56,31 +60,44 @@ export function useAuth() {
 
     init()
 
-    // Listen for auth state changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (event, session) => {
-        if (!mounted) return
+        if (!mountedRef.current) return
 
+        // INITIAL_SESSION intentionally excluded — init() handles it.
+        // Including it here caused the double-load race condition.
         if (event === 'SIGNED_IN' && session?.user) {
           setLoading(true)
-          await loadUser(session.user.id)
-          setLoading(false)
+          try {
+            await loadUser(session.user.id)
+          } finally {
+            // always runs — even if loadUser throws
+            if (mountedRef.current) {
+              setLoading(false)
+              setInitialized(true)
+            }
+          }
         }
 
         if (event === 'SIGNED_OUT') {
           clearUser()
+          setInitialized(true)
           router.push('/login')
         }
 
         if (event === 'TOKEN_REFRESHED' && session?.user) {
-          // Silent refresh — no UI change needed
+          // Silent refresh — no loading state change
+          await loadUser(session.user.id)
+        }
+
+        if (event === 'USER_UPDATED' && session?.user) {
           await loadUser(session.user.id)
         }
       }
     )
 
     return () => {
-      mounted = false
+      mountedRef.current = false
       subscription.unsubscribe()
     }
   }, [loadUser, setLoading, setInitialized, clearUser, router])
