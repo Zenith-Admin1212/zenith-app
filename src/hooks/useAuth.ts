@@ -61,7 +61,8 @@ export function useAuth() {
       async (event, session) => {
         if (!mounted) return
 
-        if (event === 'SIGNED_IN' && session?.user) {
+        if ((event === 'SIGNED_IN' || event ===
+            'INTITIAL_SESSION') && session?.user) {
           setLoading(true)
           await loadUser(session.user.id)
           setLoading(false)
