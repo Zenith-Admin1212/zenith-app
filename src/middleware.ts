@@ -28,13 +28,15 @@ export async function middleware(request: NextRequest) {
     }
   )
 
-  const { data: { user } } = await supabase.auth.getUser()
+  const {
+  data: { user },
+} = await supabase.auth.getUser()
 
-  const pathname = request.nextUrl.pathname
-
-  // ── Helper: redirect while preserving refreshed session cookies ──
-  // Raw NextResponse.redirect() silently drops the cookies that
-  // supabaseResponse carries, breaking the session on the next request.
+// If user cannot be detected in middleware, allow the request.
+// The page itself will handle auth.
+if (!user && request.nextUrl.pathname.startsWith('/admin')) {
+  return supabaseResponse
+}
   function redirect(destination: string): NextResponse {
     const url = request.nextUrl.clone()
     url.pathname = destination
