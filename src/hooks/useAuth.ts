@@ -66,10 +66,12 @@ export function useAuth() {
           setLoading(true)
           await loadUser(session.user.id)
           setLoading(false)
+          setInitialized(true)
         }
 
         if (event === 'SIGNED_OUT') {
           clearUser()
+          setInitialized(true)
           router.push('/login')
         }
 
