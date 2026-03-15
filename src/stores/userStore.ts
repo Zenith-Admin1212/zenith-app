@@ -26,5 +26,5 @@ export const useUserStore = create<UserState>((set) => ({
       user: state.user ? { ...state.user, ...updates } : null,
     })),
     
-  clearUser: () => set({ user: null, isInitialized: false }),
+  clearUser: () => set({ user: null }),
 }))
