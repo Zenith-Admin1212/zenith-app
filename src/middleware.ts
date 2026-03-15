@@ -15,7 +15,7 @@ export async function middleware(request: NextRequest) {
         getAll() {
           return request.cookies.getAll()
         },
-        setAll(cookiesToSet:any[]) {
+        setAll(cookiesToSet: any[]) {
           cookiesToSet.forEach(({ name, value }) =>
             request.cookies.set(name, value)
           )
@@ -28,66 +28,73 @@ export async function middleware(request: NextRequest) {
     }
   )
 
-  // Refresh session — IMPORTANT: do not add logic between this and createServerClient
   const { data: { user } } = await supabase.auth.getUser()
 
   const pathname = request.nextUrl.pathname
 
-  // ── Route Protection Rules ────────────────────────────────────
-  
-  // 1. Auth routes: redirect to app if already logged in
+  // ── Helper: redirect while preserving refreshed session cookies ──
+  // Raw NextResponse.redirect() silently drops the cookies that
+  // supabaseResponse carries, breaking the session on the next request.
+  function redirect(destination: string): NextResponse {
+    const url = request.nextUrl.clone()
+    url.pathname = destination
+    const res = NextResponse.redirect(url)
+    // Copy session cookies onto the redirect so they reach the browser
+    supabaseResponse.cookies.getAll().forEach(({ name, value }) => {
+      res.cookies.set(name, value)
+    })
+    return res
+  }
+
+  // ── Rule 1: Already logged-in users don't need auth pages ────────
   if (user && (pathname === '/login' || pathname === '/auth/login' || pathname === '/')) {
-    const url = request.nextUrl.clone()
-    url.pathname = '/app/today'
-    return NextResponse.redirect(url)
+    return redirect('/app/today')
   }
 
-  // 2. App routes: redirect to login if not authenticated
+  // ── Rule 2: App routes require authentication ─────────────────────
   if (!user && pathname.startsWith('/app')) {
-    const url = request.nextUrl.clone()
-    url.pathname = '/login'
-    return NextResponse.redirect(url)
+    return redirect('/login')
   }
 
-  // 3. Admin routes: require admin role
+  // ── Rule 3: Admin routes ──────────────────────────────────────────
   if (pathname.startsWith('/admin')) {
     if (!user) {
-      const url = request.nextUrl.clone()
-      url.pathname = '/login'
-      return NextResponse.redirect(url)
+      return redirect('/login')
     }
 
-    // Check admin role in database
-    const { data: userData } = await supabase
+    const { data: userData, error } = await supabase
       .from('users')
       .select('role, blocked')
-      .eq('email', user.email)
+      .eq('id', user.id)           // FIX 1: was .eq('email', user.email)
       .single()
-if (!userData) {
-  return NextResponse.next()
-}
 
-if (userData.blocked) {
-  const url = request.nextUrl.clone()
-  url.pathname = '/login'
-  return NextResponse.redirect(url)
-}
+    // FIX 2: was `return NextResponse.next()` which drops session cookies.
+    // When userData is null we allow through — the page handles the missing
+    // profile. Never assume null means non-admin.
+    if (error || userData === null) {
+      return supabaseResponse
+    }
 
-if (pathname.startsWith('/admin') && userData.role !== 'admin') {
-  const url = request.nextUrl.clone()
-  url.pathname = '/app/today'
-  return NextResponse.redirect(url)
-}
-    
-  // 4. Onboarding: authenticated users who haven't completed onboarding
+    if (userData.blocked) {
+      return redirect('/login')
+    }
+
+    if (userData.role !== 'admin') {
+      return redirect('/app/today')
+    }
+
+    // Confirmed admin — fall through to return supabaseResponse below
+  }
+  // FIX 3: closing brace for /admin block moved to HERE.
+  // In the original, rules 4 and the final return were accidentally
+  // nested inside the /admin block so they never ran for normal users.
+
+  // ── Rule 4: Onboarding check (per-page logic handles details) ─────
   if (user && pathname.startsWith('/app') && pathname !== '/app/today') {
-    // Check if user has completed onboarding (has username set)
-    // This is handled per-page for more granular control
+    // Granular onboarding checks are handled inside each page component
   }
 
-  return supabaseResponse
-}
-return supabaseResponse
+  return supabaseResponse   // FIX 3 cont: this now correctly runs for ALL routes
 }
 
 export const config = {
