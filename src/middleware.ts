@@ -62,14 +62,22 @@ export async function middleware(request: NextRequest) {
       .select('role, blocked')
       .eq('email', user.email)
       .single()
+if (!userData) {
+  return NextResponse.next()
+}
 
-    if (!userData || userData.role !== 'admin' || userData.blocked) {
-      const url = request.nextUrl.clone()
-      url.pathname = '/app/today'
-      return NextResponse.redirect(url)
-    }
-  }
+if (userData.blocked) {
+  const url = request.nextUrl.clone()
+  url.pathname = '/login'
+  return NextResponse.redirect(url)
+}
 
+if (pathname.startsWith('/admin') && userData.role !== 'admin') {
+  const url = request.nextUrl.clone()
+  url.pathname = '/app/today'
+  return NextResponse.redirect(url)
+}
+    
   // 4. Onboarding: authenticated users who haven't completed onboarding
   if (user && pathname.startsWith('/app') && pathname !== '/app/today') {
     // Check if user has completed onboarding (has username set)
