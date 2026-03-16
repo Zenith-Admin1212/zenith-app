@@ -53,7 +53,7 @@ if (profile) {
       for (let i = 0; i < 3; i++) {
         profile = await getUserProfile(session.user.id)
         if (profile) break
-        await new Promise(r => setTimeout(r, 300))
+        await new Promise(r => setTimeout(r, 500))
       }
       if (profile && mountedRef.current) {
         setUser(profile)
