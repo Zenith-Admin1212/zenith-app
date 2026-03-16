@@ -17,23 +17,16 @@ export function useAuth() {
   useEffect(() => {
     mountedRef.current = true
 
-    // Do NOT call getSession() here.
-    // getSession() runs before the auth token is injected into
-    // the Supabase client on refresh, causing getUserProfile()
-    // to fail RLS and return null → black screen.
-    //
-    // onAuthStateChange fires AFTER the session is fully restored
-    // and the token is ready — guaranteed safe to query DB.
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (event, session) => {
         if (!mountedRef.current) return
 
-        if (event === 'SIGNED_IN' ||
-            event === 'INITIAL_SESSION' ||
-            event === 'TOKEN_REFRESHED') {
-
+        if (
+          event === 'SIGNED_IN' ||
+          event === 'INITIAL_SESSION' ||
+          event === 'TOKEN_REFRESHED'
+        ) {
           if (session?.user) {
-            setLoading(true)
             try {
               const profile = await getUserProfile(session.user.id)
               if (mountedRef.current && profile) {
@@ -48,24 +41,19 @@ export function useAuth() {
               }
             } catch (err) {
               console.error('[ZENITH] loadUser error:', err)
-            } finally {
-              if (mountedRef.current) {
-                setLoading(false)
-                setInitialized(true)
-              }
             }
-          } else {
-            // INITIAL_SESSION with no session = not logged in
-            if (mountedRef.current) {
-              setLoading(false)
-              setInitialized(true)
-            }
+          }
+          // Always finalize — with or without profile
+          if (mountedRef.current) {
+            setLoading(false)
+            setInitialized(true)
           }
         }
 
         if (event === 'SIGNED_OUT') {
           if (mountedRef.current) {
             clearUser()
+            setLoading(false)
             setInitialized(true)
             router.push('/login')
           }
