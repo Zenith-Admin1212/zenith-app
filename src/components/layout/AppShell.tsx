@@ -91,7 +91,23 @@ export function AppShell({ children, showTopBar = true, topBarTitle }: AppShellP
   }
 
   // ── Not authenticated — middleware handles redirect ────────────
-  if (!user) return null
+ if (!user) {
+  // Session exists but profile not loaded yet — retry once
+  setTimeout(() => {
+    window.location.reload()
+  }, 1500)
+  return (
+    <div
+      className="fixed inset-0 flex items-center justify-center"
+      style={{ background: 'var(--color-bg)' }}
+    >
+      <div
+        className="w-1.5 h-1.5 rounded-full animate-pulse"
+        style={{ background: 'var(--color-primary)', boxShadow: 'var(--glow-sm)' }}
+      />
+    </div>
+  )
+ }
 
   return (
     <div
