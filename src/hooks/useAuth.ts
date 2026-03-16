@@ -18,8 +18,9 @@ export function useAuth() {
     try {
       const profile = await getUserProfile(userId)
       if (!mountedRef.current) return false
-      if (profile) {
-        setUser(profile)
+      console.log('[ZENITH] loadUser result:', profile?.id ?? 'NULL')
+if (profile) {
+  setUser(profile)
         if (profile.active_theme) {
           setTheme(profile.active_theme as ThemeId)
           document.documentElement.setAttribute('data-theme', profile.active_theme)
