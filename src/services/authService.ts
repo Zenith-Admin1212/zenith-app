@@ -91,13 +91,14 @@ export async function getUserProfile(userId: string): Promise<User | null> {
     .single()
 
   if (error) {
-    // PGRST116 = row not found — user hasn't completed onboarding yet
-    if (error.code === 'PGRST116') return null
-    throw error
+    // Return null for ANY error instead of throwing
+    // This prevents the app from crashing silently
+    console.error('[ZENITH] getUserProfile error:', error.code, error.message)
+    return null
   }
+  if (!data) return null
   return data as User
 }
-
 // ── Create User Profile (called after onboarding) ────────────────
 export async function createUserProfile(
   userId: string,
