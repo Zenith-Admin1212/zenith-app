@@ -1,19 +1,18 @@
- 'use client'
+  'use client'
 
 import { useAuth } from '@/hooks/useAuth'
 import { useUserStore } from '@/stores/userStore'
 import { useXPStore } from '@/stores/xpStore'
 import { useStreakStore } from '@/stores/streakStore'
-import { useEffect, useState } from 'react'
-import { BottomNav }           from './BottomNav'
-import { SideMenu }            from './SideMenu'
-import { TopBar }              from './TopBar'
-import { NotificationPanel }   from './NotificationPanel'
-import { ThemeParticles }      from '@/components/themes/ThemeParticles'
-import { GlobalModalLayer }    from '@/components/animations/GlobalModalLayer'
-import { XPFloatOverlay }      from '@/components/animations/XPFloatOverlay'
-import { PWAInstallPrompt }    from '@/components/pwa/PWAInstallPrompt'
-import { SplashScreen }        from '@/features/splash/components/SplashScreen'
+import { useEffect } from 'react'
+import { BottomNav }        from './BottomNav'
+import { SideMenu }         from './SideMenu'
+import { TopBar }           from './TopBar'
+import { NotificationPanel } from './NotificationPanel'
+import { ThemeParticles }   from '@/components/themes/ThemeParticles'
+import { GlobalModalLayer } from '@/components/animations/GlobalModalLayer'
+import { XPFloatOverlay }   from '@/components/animations/XPFloatOverlay'
+import { PWAInstallPrompt } from '@/components/pwa/PWAInstallPrompt'
 
 interface AppShellProps {
   children: React.ReactNode
@@ -35,79 +34,49 @@ function useStoreSync() {
     setLongestStreak(user.longest_streak ?? 0)
     setLastCheckinDate(user.last_checkin_date ?? null)
     setShields(user.monthly_shields_remaining ?? 3)
-  }, [user, setXP, setWeeklyXP, setMonthlyXP, setStreak, setLongestStreak, setLastCheckinDate, setShields])
+  }, [user, setXP, setWeeklyXP, setMonthlyXP, setStreak,
+      setLongestStreak, setLastCheckinDate, setShields])
 }
 
-export function AppShell({ children, showTopBar = true, topBarTitle }: AppShellProps) {
-  useAuth()  // initialises session — results read from store below
+export function AppShell({
+  children,
+  showTopBar = true,
+  topBarTitle,
+}: AppShellProps) {
+  const { isLoading } = useAuth()
   const { user, isInitialized } = useUserStore()
-  const [splashDone, setSplashDone] = useState(false)
 
   useStoreSync()
 
-  // ── Splash screen ──────────────────────────────────────────────
-  // Runs while auth initialises in the background.
-  // onDone polls until isInitialized is true before dismissing —
-  // this prevents splash → dot loader → app (the old 3-step flash).
-  if (!splashDone) {
-    return (
-      <div style={{ background: 'var(--color-bg)', minHeight: '100vh' }}>
-        <SplashScreen
-          onDone={() => {
-            // If auth already resolved, dismiss immediately.
-            // Otherwise poll every 50ms until isInitialized is true.
-            if (useUserStore.getState().isInitialized) {
-              setSplashDone(true)
-            } else {
-              const id = setInterval(() => {
-                if (useUserStore.getState().isInitialized) {
-                  clearInterval(id)
-                  setSplashDone(true)
-                }
-              }, 50)
-            }
-          }}
-        />
-      </div>
-    )
-  }
-
-  // ── Gate on isInitialized ONLY — never on isLoading ───────────
-  // isLoading can flip back to true at any time (token refresh,
-  // re-fetch) and must never block the main render after the first
-  // auth check has completed.
-  if (!isInitialized) {
+  // Show loading dot while auth initializes
+  if (!isInitialized || isLoading) {
     return (
       <div
         className="fixed inset-0 flex items-center justify-center"
-        style={{ background: 'var(--color-bg)' }}
+        style={{ background: '#04040a' }}
       >
         <div
-          className="w-1.5 h-1.5 rounded-full animate-pulse"
-          style={{ background: 'var(--color-primary)', boxShadow: 'var(--glow-sm)' }}
+          className="w-2 h-2 rounded-full animate-pulse"
+          style={{ background: '#00f5ff' }}
         />
       </div>
     )
   }
 
-  // ── Not authenticated — middleware handles redirect ────────────
- if (!user) {
-  // Session exists but profile not loaded yet — retry once
-  setTimeout(() => {
-    window.location.reload()
-  }, 1500)
-  return (
-    <div
-      className="fixed inset-0 flex items-center justify-center"
-      style={{ background: 'var(--color-bg)' }}
-    >
+  // Not logged in — middleware will redirect
+  if (!user) {
+    return (
       <div
-        className="w-1.5 h-1.5 rounded-full animate-pulse"
-        style={{ background: 'var(--color-primary)', boxShadow: 'var(--glow-sm)' }}
-      />
-    </div>
-  )
- }
+        className="fixed inset-0 flex items-center justify-center"
+        style={{ background: '#04040a' }}
+      >
+        <div
+          className="w-2 h-2 rounded-full animate-pulse"
+          style={{ background: '#00f5ff' }}
+        />
+      </div>
+    )
+  }
 
   return (
     <div
@@ -123,9 +92,7 @@ export function AppShell({ children, showTopBar = true, topBarTitle }: AppShellP
         }}
       >
         {showTopBar && <TopBar title={topBarTitle} />}
-        <main className="flex-1">
-          {children}
-        </main>
+        <main className="flex-1">{children}</main>
       </div>
       <BottomNav />
       <SideMenu />
@@ -135,4 +102,4 @@ export function AppShell({ children, showTopBar = true, topBarTitle }: AppShellP
       <PWAInstallPrompt />
     </div>
   )
-}       
+}     
