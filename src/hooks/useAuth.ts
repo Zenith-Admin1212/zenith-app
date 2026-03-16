@@ -44,21 +44,34 @@ if (profile) {
     // from the event handler AFTER init() had already set it false,
     // leaving the dot loader permanently stuck.
     async function init() {
-      setLoading(true)
-      try {
-        const { data: { session } } = await supabase.auth.getSession()
-        if (session?.user && mountedRef.current) {
-          await loadUser(session.user.id)
-        }
-      } finally {
-        // always runs — even if loadUser throws
-        if (mountedRef.current) {
-          setLoading(false)
-          setInitialized(true)
+  setLoading(true)
+  try {
+    const { data: { session } } = await supabase.auth.getSession()
+    if (session?.user && mountedRef.current) {
+      // Retry up to 3 times — session cookie may not be ready on first refresh
+      let profile = null
+      for (let i = 0; i < 3; i++) {
+        profile = await getUserProfile(session.user.id)
+        if (profile) break
+        await new Promise(r => setTimeout(r, 300))
+      }
+      if (profile && mountedRef.current) {
+        setUser(profile)
+        if (profile.active_theme) {
+          setTheme(profile.active_theme as ThemeId)
+          document.documentElement.setAttribute('data-theme', profile.active_theme)
         }
       }
     }
-
+  } catch (err) {
+    console.error('[ZENITH] init error:', err)
+  } finally {
+    if (mountedRef.current) {
+      setLoading(false)
+      setInitialized(true)
+    }
+  }
+    }
     init()
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
