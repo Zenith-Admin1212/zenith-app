@@ -220,7 +220,7 @@ export function ShareCardGenerator() {
     const dataURL = canvas.toDataURL('image/png')
     setPreview(dataURL)
     setGenerating(false)
-  }, [user, xp, streak, monthlyShieldsRemaining, activeTheme, theme, progress])
+  }, [user, xp, streak, monthlyShieldsRemaining, theme, progress])
 
   const handleDownload = () => {
     if (!preview) return
